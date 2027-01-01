@@ -22,6 +22,11 @@
       title: "Stok & Tutup Buku",
       subtitle: "Hitung sisa tahu harian dan cocokkan kas fisik laci.",
     },
+    hpp: {
+      title: "Kalkulator HPP",
+      subtitle:
+        "Hitung biaya bahan baku, resep per batch, dan simulasi margin kanal.",
+    },
     settings: {
       title: "Menu & Komisi",
       subtitle: "Atur harga jual per kanal, HPP, dan potongan komisi.",
@@ -35,6 +40,139 @@
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
+  }
+
+  function createDefaultHppConfig() {
+    const materials = [
+      {
+        id: "mat-tahu",
+        nama: "Tahu Pong",
+        hargaBeli: 0,
+        isiBeli: 50,
+        satuan: "pcs",
+      },
+      {
+        id: "mat-cabai",
+        nama: "Cabai Rawit",
+        hargaBeli: 0,
+        isiBeli: 1000,
+        satuan: "gram",
+      },
+      {
+        id: "mat-minyak",
+        nama: "Minyak Goreng",
+        hargaBeli: 0,
+        isiBeli: 1000,
+        satuan: "ml",
+      },
+      {
+        id: "mat-tepung",
+        nama: "Tepung Terigu",
+        hargaBeli: 0,
+        isiBeli: 1000,
+        satuan: "gram",
+      },
+      {
+        id: "mat-bumbu",
+        nama: "Bumbu & Penyedap",
+        hargaBeli: 0,
+        isiBeli: 1,
+        satuan: "paket",
+      },
+      {
+        id: "mat-jamur",
+        nama: "Jamur",
+        hargaBeli: 0,
+        isiBeli: 1000,
+        satuan: "gram",
+      },
+      {
+        id: "mat-sostiram",
+        nama: "Saos Tiram",
+        hargaBeli: 0,
+        isiBeli: 100,
+        satuan: "ml",
+      },
+      {
+        id: "mat-tongkol",
+        nama: "Ikan Tongkol",
+        hargaBeli: 0,
+        isiBeli: 1000,
+        satuan: "gram",
+      },
+      {
+        id: "mat-kemasan",
+        nama: "Kemasan / Kantong",
+        hargaBeli: 0,
+        isiBeli: 50,
+        satuan: "pcs",
+      },
+    ];
+
+    const recipes = {
+      "Original Pedas": {
+        batchQty: 50,
+        overhead: 0,
+        items: [
+          { materialId: "mat-tahu", takaran: 50 },
+          { materialId: "mat-cabai", takaran: 150 },
+          { materialId: "mat-minyak", takaran: 500 },
+          { materialId: "mat-tepung", takaran: 300 },
+          { materialId: "mat-bumbu", takaran: 1 },
+          { materialId: "mat-kemasan", takaran: 50 },
+        ],
+      },
+      "Jamur Saos Tiram": {
+        batchQty: 50,
+        overhead: 0,
+        items: [
+          { materialId: "mat-tahu", takaran: 50 },
+          { materialId: "mat-jamur", takaran: 400 },
+          { materialId: "mat-sostiram", takaran: 50 },
+          { materialId: "mat-cabai", takaran: 100 },
+          { materialId: "mat-minyak", takaran: 500 },
+          { materialId: "mat-tepung", takaran: 300 },
+          { materialId: "mat-bumbu", takaran: 1 },
+          { materialId: "mat-kemasan", takaran: 50 },
+        ],
+      },
+      "Isi Tongkol Pedas": {
+        batchQty: 50,
+        overhead: 0,
+        items: [
+          { materialId: "mat-tahu", takaran: 50 },
+          { materialId: "mat-tongkol", takaran: 500 },
+          { materialId: "mat-cabai", takaran: 150 },
+          { materialId: "mat-minyak", takaran: 500 },
+          { materialId: "mat-tepung", takaran: 300 },
+          { materialId: "mat-bumbu", takaran: 1 },
+          { materialId: "mat-kemasan", takaran: 50 },
+        ],
+      },
+    };
+
+    return {
+      targetMarginPct: 30,
+      materials,
+      recipes,
+    };
+  }
+
+  function normalizeHppConfig(raw) {
+    if (!raw || typeof raw !== "object") {
+      return createDefaultHppConfig();
+    }
+    const base = createDefaultHppConfig();
+    return {
+      targetMarginPct: Number.isFinite(Number(raw.targetMarginPct))
+        ? Math.min(95, Math.max(0, Number(raw.targetMarginPct)))
+        : base.targetMarginPct,
+      materials: Array.isArray(raw.materials) ? raw.materials : base.materials,
+      recipes:
+        raw.recipes && typeof raw.recipes === "object"
+          ? raw.recipes
+          : base.recipes,
+    };
   }
 
   function createDefaultState() {
@@ -85,6 +223,7 @@
         [today]: { opening: 0, closing: 0, saved: false },
       },
       orders: [],
+      hppConfig: createDefaultHppConfig(),
     };
   }
 
@@ -121,6 +260,7 @@
           ? raw.cashDrawers
           : base.cashDrawers,
       orders: Array.isArray(raw.orders) ? raw.orders : [],
+      hppConfig: normalizeHppConfig(raw.hppConfig),
     };
   }
 
@@ -128,6 +268,7 @@
   let activeDate = getTodayWIB();
   let activeView = "dashboard";
   let toastTimer = null;
+  let activeHppVariant = "";
 
   const $ = (id) => document.getElementById(id);
 
@@ -144,6 +285,17 @@
     const num = Math.round(Number(amount) || 0);
     const sign = num < 0 ? "-" : "";
     return sign + "Rp" + Math.abs(num).toLocaleString("id-ID");
+  }
+
+  function formatUnitPriceRp(amount) {
+    const num = Number(amount) || 0;
+    return (
+      "Rp" +
+      num.toLocaleString("id-ID", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      })
+    );
   }
 
   function formatDateID(isoDate) {
@@ -235,6 +387,82 @@
       state.cashDrawers[dateStr] = { opening: 0, closing: 0, saved: false };
     }
     return state.cashDrawers[dateStr];
+  }
+
+  function ensureHppConfig() {
+    if (!state.hppConfig || typeof state.hppConfig !== "object") {
+      state.hppConfig = createDefaultHppConfig();
+    }
+    if (!Array.isArray(state.hppConfig.materials)) {
+      state.hppConfig.materials = [];
+    }
+    if (
+      !state.hppConfig.recipes ||
+      typeof state.hppConfig.recipes !== "object"
+    ) {
+      state.hppConfig.recipes = {};
+    }
+    getVariants().forEach((v) => {
+      if (
+        !state.hppConfig.recipes[v] ||
+        typeof state.hppConfig.recipes[v] !== "object"
+      ) {
+        state.hppConfig.recipes[v] = { batchQty: 50, overhead: 0, items: [] };
+      }
+      if (!Array.isArray(state.hppConfig.recipes[v].items)) {
+        state.hppConfig.recipes[v].items = [];
+      }
+    });
+    return state.hppConfig;
+  }
+
+  function getHppMaterialMap() {
+    const map = {};
+    ensureHppConfig().materials.forEach((m) => {
+      if (m && m.id) map[m.id] = m;
+    });
+    return map;
+  }
+
+  function calculateVariantHpp(variantName) {
+    const cfg = ensureHppConfig();
+    const recipe = cfg.recipes[variantName] || {
+      batchQty: 50,
+      overhead: 0,
+      items: [],
+    };
+    const matMap = getHppMaterialMap();
+    const batchQty = Math.max(1, Number(recipe.batchQty) || 1);
+    const overhead = Math.max(0, Number(recipe.overhead) || 0);
+
+    let materialTotal = 0;
+    const rowResults = (recipe.items || []).map((item) => {
+      const mat = matMap[item.materialId];
+      const unitPrice =
+        mat && Number(mat.isiBeli) > 0
+          ? (Number(mat.hargaBeli) || 0) / Number(mat.isiBeli)
+          : 0;
+      const takaran = Math.max(0, Number(item.takaran) || 0);
+      const batchCost = unitPrice * takaran;
+      materialTotal += batchCost;
+      return {
+        satuan: mat ? mat.satuan || "unit" : "-",
+        batchCost,
+        perPcsCost: batchCost / batchQty,
+      };
+    });
+
+    const totalBatch = materialTotal + overhead;
+    const hppPerPcs = Math.round(totalBatch / batchQty);
+
+    return {
+      batchQty,
+      overhead,
+      materialTotal,
+      totalBatch,
+      hppPerPcs,
+      rowResults,
+    };
   }
 
   function saveLocal() {
@@ -759,6 +987,247 @@
     ).join("");
   }
 
+  function buildMaterialOptionsHtml(selectedId) {
+    const materials = ensureHppConfig().materials;
+    const hasSelected =
+      selectedId && materials.some((m) => m.id === selectedId);
+    const placeholder = `<option value="" ${hasSelected ? "" : "selected"}>-- Pilih bahan --</option>`;
+    const options = materials
+      .map((m) => {
+        const selAttr = m.id === selectedId ? "selected" : "";
+        return `<option value="${escapeHtml(m.id)}" ${selAttr}>${escapeHtml(m.nama || "Tanpa nama")}</option>`;
+      })
+      .join("");
+    return placeholder + options;
+  }
+
+  function syncMaterialOptionLabels() {
+    const matMap = getHppMaterialMap();
+    document
+      .querySelectorAll("#hppRecipeBody tr[data-row-idx]")
+      .forEach((tr) => {
+        const sel = tr.querySelector(".hpp-row-material");
+        const unitCell = tr.querySelector(".hpp-row-unit");
+        if (!sel) return;
+        Array.from(sel.options).forEach((opt) => {
+          if (opt.value && matMap[opt.value]) {
+            opt.textContent = matMap[opt.value].nama || "Tanpa nama";
+          }
+        });
+        if (unitCell) {
+          const activeMat = matMap[sel.value];
+          unitCell.textContent = activeMat ? activeMat.satuan || "unit" : "-";
+        }
+      });
+  }
+
+  function renderHppMaterialsTable() {
+    const cfg = ensureHppConfig();
+    const tbody = $("hppMaterialsBody");
+
+    if (!cfg.materials.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada bahan baku. Klik "+ Tambah Bahan" untuk mulai.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = cfg.materials
+      .map((m) => {
+        const unitCost =
+          Number(m.isiBeli) > 0
+            ? (Number(m.hargaBeli) || 0) / Number(m.isiBeli)
+            : 0;
+        return `
+        <tr data-mat-id="${escapeHtml(m.id)}">
+          <td>
+            <input type="text" class="table-input hpp-mat-name" value="${escapeHtml(m.nama || "")}" placeholder="Nama bahan" aria-label="Nama bahan">
+          </td>
+          <td class="num">
+            <input type="number" class="table-input hpp-mat-price" min="0" step="100" value="${Number(m.hargaBeli) || 0}" aria-label="Harga beli">
+          </td>
+          <td class="num">
+            <input type="number" class="table-input hpp-mat-qty" min="0" step="any" value="${Number(m.isiBeli) || 0}" aria-label="Isi kemasan">
+          </td>
+          <td>
+            <input type="text" class="table-input hpp-mat-unit" value="${escapeHtml(m.satuan || "")}" placeholder="gram/ml/pcs" aria-label="Satuan">
+          </td>
+          <td class="num hpp-mat-unit-cost">${escapeHtml(formatUnitPriceRp(unitCost))} / ${escapeHtml(m.satuan || "unit")}</td>
+          <td class="actions-col">
+            <button type="button" class="btn-text danger" data-del-mat="${escapeHtml(m.id)}">Hapus</button>
+          </td>
+        </tr>
+      `;
+      })
+      .join("");
+  }
+
+  function renderHppRecipeSection() {
+    const variants = getVariants();
+    if (!variants.length) return;
+    if (!activeHppVariant || !variants.includes(activeHppVariant)) {
+      activeHppVariant = variants[0];
+    }
+
+    const selectEl = $("hppVariantSelect");
+    selectEl.innerHTML = variants
+      .map(
+        (v) =>
+          `<option value="${escapeHtml(v)}" ${v === activeHppVariant ? "selected" : ""}>${escapeHtml(v)}</option>`,
+      )
+      .join("");
+
+    const recipe = ensureHppConfig().recipes[activeHppVariant];
+    $("hppBatchQty").value = Number(recipe.batchQty) || 50;
+    $("hppOverhead").value = Number(recipe.overhead) || 0;
+
+    const tbody = $("hppRecipeBody");
+    if (!recipe.items.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state">Belum ada bahan di resep ini.</td></tr>`;
+    } else {
+      tbody.innerHTML = recipe.items
+        .map(
+          (item, idx) => `
+        <tr data-row-idx="${idx}">
+          <td>
+            <select class="hpp-row-material" aria-label="Pilih bahan">${buildMaterialOptionsHtml(item.materialId)}</select>
+          </td>
+          <td class="num">
+            <input type="number" class="table-input hpp-row-qty" min="0" step="any" value="${Number(item.takaran) || 0}" aria-label="Takaran per batch">
+          </td>
+          <td class="hpp-row-unit">-</td>
+          <td class="num hpp-row-batch-cost">Rp0</td>
+          <td class="num hpp-row-pcs-cost">Rp0</td>
+          <td class="actions-col">
+            <button type="button" class="btn-text danger" data-del-recipe-row="${idx}">Hapus</button>
+          </td>
+        </tr>
+      `,
+        )
+        .join("");
+    }
+
+    updateHppRecipeCalcCells();
+  }
+
+  function updateHppRecipeCalcCells() {
+    if (!activeHppVariant) return;
+    const calc = calculateVariantHpp(activeHppVariant);
+
+    document
+      .querySelectorAll("#hppRecipeBody tr[data-row-idx]")
+      .forEach((tr) => {
+        const idx = Number(tr.dataset.rowIdx);
+        const r = calc.rowResults[idx];
+        if (!r) return;
+        tr.querySelector(".hpp-row-unit").textContent = r.satuan;
+        tr.querySelector(".hpp-row-batch-cost").textContent = formatRp(
+          r.batchCost,
+        );
+        tr.querySelector(".hpp-row-pcs-cost").textContent = formatUnitPriceRp(
+          r.perPcsCost,
+        );
+      });
+
+    const activeHpp = Number(state.menuConfig.hpp[activeHppVariant]) || 0;
+    const diff = calc.hppPerPcs - activeHpp;
+    const diffLabel =
+      diff === 0 ? " (Sama)" : ` (${diff > 0 ? "+" : ""}${formatRp(diff)})`;
+
+    $("hppSumMaterials").textContent = formatRp(calc.materialTotal);
+    $("hppSumOverhead").textContent = formatRp(calc.overhead);
+    $("hppSumTotal").textContent = formatRp(calc.totalBatch);
+    $("hppSumPerPcs").textContent = formatRp(calc.hppPerPcs);
+    $("hppCurrentActive").textContent = formatRp(activeHpp) + diffLabel;
+  }
+
+  function renderHppChannelSim() {
+    if (!activeHppVariant) return;
+    const cfg = ensureHppConfig();
+    const targetPct = Math.min(
+      95,
+      Math.max(0, Number(cfg.targetMarginPct) || 0),
+    );
+
+    const calc = calculateVariantHpp(activeHppVariant);
+    const hpp = calc.hppPerPcs;
+    const prices = state.menuConfig.prices[activeHppVariant] || {};
+
+    $("hppChannelSimBody").innerHTML = CHANNELS.map((kanal) => {
+      const price = Number(prices[kanal]) || 0;
+      const commPct = Number(state.menuConfig.commissions[kanal]) || 0;
+      const commFrac = commPct / 100;
+      const targetFrac = targetPct / 100;
+      const netReceived = Math.round(price * (1 - commFrac));
+      const profit = netReceived - hpp;
+      const actualMargin = price > 0 ? (profit / price) * 100 : 0;
+
+      let badgeCls = "badge-in";
+      if (profit < 0) badgeCls = "badge-out";
+      else if (actualMargin < targetPct) badgeCls = "badge-warn";
+
+      let recText = "Rp0";
+      if (hpp > 0) {
+        if (commFrac + targetFrac >= 1) {
+          recText = "Komisi+Target >= 100%";
+        } else {
+          const minRaw = hpp / (1 - commFrac - targetFrac);
+          const recPrice = Math.ceil(minRaw / 500) * 500;
+          recText = formatRp(recPrice);
+        }
+      }
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(kanal)}</strong></td>
+          <td class="num">${formatRp(price)}</td>
+          <td class="num">${commPct}%</td>
+          <td class="num">${formatRp(netReceived)}</td>
+          <td class="num ${profit < 0 ? "text-negative" : "text-positive"}">${formatRp(profit)}</td>
+          <td class="num"><span class="badge ${badgeCls}">${actualMargin.toFixed(1)}%</span></td>
+          <td class="num"><strong>${escapeHtml(recText)}</strong></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  function renderHppAllSummary() {
+    $("hppAllSummaryBody").innerHTML = getVariants()
+      .map((v) => {
+        const calc = calculateVariantHpp(v);
+        const activeHpp = Number(state.menuConfig.hpp[v]) || 0;
+        const diff = calc.hppPerPcs - activeHpp;
+        const diffCls =
+          diff > 0 ? "text-negative" : diff < 0 ? "text-positive" : "muted";
+        const diffText =
+          diff === 0 ? "Sama" : `${diff > 0 ? "+" : ""}${formatRp(diff)}`;
+
+        return `
+        <tr>
+          <td><strong>${escapeHtml(v)}</strong></td>
+          <td class="num">${calc.batchQty} pcs</td>
+          <td class="num"><strong>${formatRp(calc.hppPerPcs)}</strong></td>
+          <td class="num">${formatRp(activeHpp)}</td>
+          <td class="num ${diffCls}">${escapeHtml(diffText)}</td>
+          <td class="actions-col">
+            <button type="button" class="btn-text" data-pick-hpp-variant="${escapeHtml(v)}">Pilih</button>
+          </td>
+        </tr>
+      `;
+      })
+      .join("");
+  }
+
+  function renderHppView() {
+    const cfg = ensureHppConfig();
+    $("hppTargetMargin").value = Math.min(
+      95,
+      Math.max(0, Number(cfg.targetMarginPct) || 0),
+    );
+    renderHppMaterialsTable();
+    renderHppRecipeSection();
+    renderHppChannelSim();
+    renderHppAllSummary();
+  }
+
   function renderAll() {
     populateSelectOptions();
     $("globalDate").value = activeDate;
@@ -770,6 +1239,7 @@
     renderTransactionsTable();
     renderClosingView();
     renderSettingsView();
+    renderHppView();
   }
 
   function exportCsv() {
@@ -827,6 +1297,188 @@
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  }
+
+  function bindHppEvents() {
+    $("btnAddMaterial").addEventListener("click", () => {
+      const cfg = ensureHppConfig();
+      cfg.materials.push({
+        id: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        nama: "Bahan Baru",
+        hargaBeli: 0,
+        isiBeli: 1,
+        satuan: "gram",
+      });
+      renderHppMaterialsTable();
+      renderHppRecipeSection();
+    });
+
+    $("hppMaterialsBody").addEventListener("input", (e) => {
+      const tr = e.target.closest("tr[data-mat-id]");
+      if (!tr) return;
+      const mat = ensureHppConfig().materials.find(
+        (m) => m.id === tr.dataset.matId,
+      );
+      if (!mat) return;
+
+      if (e.target.classList.contains("hpp-mat-name")) {
+        mat.nama = e.target.value;
+        syncMaterialOptionLabels();
+      } else if (e.target.classList.contains("hpp-mat-price")) {
+        mat.hargaBeli = Math.max(0, Number(e.target.value) || 0);
+      } else if (e.target.classList.contains("hpp-mat-qty")) {
+        mat.isiBeli = Math.max(0, Number(e.target.value) || 0);
+      } else if (e.target.classList.contains("hpp-mat-unit")) {
+        mat.satuan = e.target.value;
+        syncMaterialOptionLabels();
+      }
+
+      const unitCost =
+        Number(mat.isiBeli) > 0
+          ? (Number(mat.hargaBeli) || 0) / Number(mat.isiBeli)
+          : 0;
+      tr.querySelector(".hpp-mat-unit-cost").textContent =
+        `${formatUnitPriceRp(unitCost)} / ${mat.satuan || "unit"}`;
+
+      updateHppRecipeCalcCells();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppMaterialsBody").addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-del-mat]");
+      if (!delBtn) return;
+      if (!window.confirm("Hapus bahan baku ini?")) return;
+      const matId = delBtn.dataset.delMat;
+      const cfg = ensureHppConfig();
+      cfg.materials = cfg.materials.filter((m) => m.id !== matId);
+      renderHppMaterialsTable();
+      renderHppRecipeSection();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("btnSaveHppMaterials").addEventListener("click", async () => {
+      await persistState("Master bahan baku disimpan.");
+    });
+
+    $("hppVariantSelect").addEventListener("change", (e) => {
+      activeHppVariant = e.target.value;
+      renderHppRecipeSection();
+      renderHppChannelSim();
+    });
+
+    $("hppBatchQty").addEventListener("input", (e) => {
+      const recipe = ensureHppConfig().recipes[activeHppVariant];
+      if (!recipe) return;
+      recipe.batchQty = Math.max(1, Math.round(Number(e.target.value) || 1));
+      updateHppRecipeCalcCells();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppOverhead").addEventListener("input", (e) => {
+      const recipe = ensureHppConfig().recipes[activeHppVariant];
+      if (!recipe) return;
+      recipe.overhead = Math.max(0, Math.round(Number(e.target.value) || 0));
+      updateHppRecipeCalcCells();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("btnAddRecipeRow").addEventListener("click", () => {
+      const cfg = ensureHppConfig();
+      const recipe = cfg.recipes[activeHppVariant];
+      if (!recipe) return;
+      recipe.items.push({
+        materialId: cfg.materials[0]?.id || "",
+        takaran: 0,
+      });
+      renderHppRecipeSection();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppRecipeBody").addEventListener("change", (e) => {
+      if (!e.target.classList.contains("hpp-row-material")) return;
+      const tr = e.target.closest("tr[data-row-idx]");
+      const recipe = ensureHppConfig().recipes[activeHppVariant];
+      if (!tr || !recipe) return;
+      const idx = Number(tr.dataset.rowIdx);
+      if (!recipe.items[idx]) return;
+      recipe.items[idx].materialId = e.target.value;
+      updateHppRecipeCalcCells();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppRecipeBody").addEventListener("input", (e) => {
+      if (!e.target.classList.contains("hpp-row-qty")) return;
+      const tr = e.target.closest("tr[data-row-idx]");
+      const recipe = ensureHppConfig().recipes[activeHppVariant];
+      if (!tr || !recipe) return;
+      const idx = Number(tr.dataset.rowIdx);
+      if (!recipe.items[idx]) return;
+      recipe.items[idx].takaran = Math.max(0, Number(e.target.value) || 0);
+      updateHppRecipeCalcCells();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppRecipeBody").addEventListener("click", (e) => {
+      const delBtn = e.target.closest("[data-del-recipe-row]");
+      if (!delBtn) return;
+      const recipe = ensureHppConfig().recipes[activeHppVariant];
+      if (!recipe) return;
+      recipe.items.splice(Number(delBtn.dataset.delRecipeRow), 1);
+      renderHppRecipeSection();
+      renderHppChannelSim();
+      renderHppAllSummary();
+    });
+
+    $("hppTargetMargin").addEventListener("input", (e) => {
+      ensureHppConfig().targetMarginPct = Math.min(
+        95,
+        Math.max(0, Number(e.target.value) || 0),
+      );
+      renderHppChannelSim();
+    });
+
+    $("btnSaveRecipe").addEventListener("click", async () => {
+      await persistState(`Resep ${activeHppVariant} disimpan.`);
+    });
+
+    $("btnApplyVariantHpp").addEventListener("click", async () => {
+      if (!activeHppVariant) return;
+      const calc = calculateVariantHpp(activeHppVariant);
+      state.menuConfig.hpp[activeHppVariant] = calc.hppPerPcs;
+      renderSettingsView();
+      renderDashboard();
+      updateHppRecipeCalcCells();
+      renderHppAllSummary();
+      await persistState(
+        `HPP ${activeHppVariant} diterapkan (${formatRp(calc.hppPerPcs)}).`,
+      );
+    });
+
+    $("btnApplyAllHpp").addEventListener("click", async () => {
+      getVariants().forEach((v) => {
+        state.menuConfig.hpp[v] = calculateVariantHpp(v).hppPerPcs;
+      });
+      renderSettingsView();
+      renderDashboard();
+      updateHppRecipeCalcCells();
+      renderHppAllSummary();
+      await persistState("Semua HPP berhasil diterapkan ke Menu & Komisi.");
+    });
+
+    $("hppAllSummaryBody").addEventListener("click", (e) => {
+      const pickBtn = e.target.closest("[data-pick-hpp-variant]");
+      if (!pickBtn) return;
+      activeHppVariant = pickBtn.dataset.pickHppVariant;
+      renderHppRecipeSection();
+      renderHppChannelSim();
+    });
   }
 
   function bindEvents() {
@@ -1057,8 +1709,11 @@
 
       syncSalePriceFromConfig();
       renderDashboard();
+      renderHppView();
       await persistState("Pengaturan menu dan komisi disimpan.");
     });
+
+    bindHppEvents();
   }
 
   document.addEventListener("DOMContentLoaded", () => {

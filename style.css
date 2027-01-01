@@ -305,6 +305,11 @@ select {
   color: var(--negative);
 }
 
+.badge-warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
 .badge-neutral {
   background: #ece9e1;
   color: var(--text-muted);
@@ -690,6 +695,68 @@ select {
   color: var(--negative);
 }
 
+/* Kalkulator HPP */
+.hpp-select {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  font-weight: 600;
+  max-width: 220px;
+}
+
+.hpp-batch-row {
+  margin-bottom: 14px;
+}
+
+.hpp-subbar {
+  margin: 12px 0 14px;
+}
+
+.hpp-actions {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hpp-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hpp-inline-field input {
+  width: 72px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hpp-mat-name {
+  text-align: left;
+  min-width: 150px;
+}
+
+.hpp-mat-unit {
+  text-align: left;
+  min-width: 78px;
+}
+
+.hpp-row-material {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  min-width: 140px;
+  width: 100%;
+}
+
 /* Toast */
 .toast {
   position: fixed;
@@ -733,7 +800,7 @@ select {
     right: 0;
     width: 100%;
     height: auto;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--border);
     flex-direction: row;
@@ -750,21 +817,24 @@ select {
     flex-direction: row;
     width: 100%;
     justify-content: space-between;
-    gap: 4px;
+    gap: 2px;
   }
 
   .nav-btn {
+    flex: 1;
+    min-width: 0;
     flex-direction: column;
     gap: 3px;
-    padding: 7px 4px;
+    padding: 6px 2px;
     font-size: 10px;
+    line-height: 1.15;
     text-align: center;
     justify-content: center;
   }
 
   .nav-btn svg {
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
   }
 
   .topbar {
@@ -787,6 +857,15 @@ select {
   .toolbar,
   .commission-grid {
     grid-template-columns: 1fr;
+  }
+
+  .hpp-actions .btn {
+    width: 100%;
+  }
+
+  .hpp-select {
+    max-width: none;
+    width: 100%;
   }
 
   input,

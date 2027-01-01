@@ -69,6 +69,22 @@
             <span>Stok &amp; Tutup Buku</span>
           </button>
 
+          <button type="button" class="nav-btn" data-view="hpp">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <path
+                d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"
+              ></path>
+            </svg>
+            <span>Hitung HPP</span>
+          </button>
+
           <button type="button" class="nav-btn" data-view="settings">
             <svg
               viewBox="0 0 24 24"
@@ -463,6 +479,228 @@
                   </button>
                 </div>
               </article>
+            </div>
+          </section>
+
+          <!-- View: Kalkulator HPP -->
+          <section id="view-hpp" class="view">
+            <div class="form-stack">
+              <article class="card">
+                <div class="card-header">
+                  <h2>Master Bahan Baku</h2>
+                  <button
+                    type="button"
+                    id="btnAddMaterial"
+                    class="btn btn-secondary btn-sm"
+                  >
+                    + Tambah Bahan
+                  </button>
+                </div>
+                <p class="card-desc">
+                  Isi harga beli per kemasan dan isinya dalam satuan terkecil
+                  (misal gram, ml, atau pcs). Saat harga bahan berubah, HPP
+                  seluruh varian ikut terhitung ulang otomatis.
+                </p>
+
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Nama Bahan</th>
+                        <th class="num">Harga Beli (Rp)</th>
+                        <th class="num">Isi Kemasan</th>
+                        <th>Satuan</th>
+                        <th class="num">Harga / Satuan</th>
+                        <th class="actions-col">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody id="hppMaterialsBody"></tbody>
+                  </table>
+                </div>
+
+                <div class="card-footer">
+                  <button
+                    type="button"
+                    id="btnSaveHppMaterials"
+                    class="btn btn-primary"
+                  >
+                    Simpan Bahan Baku
+                  </button>
+                </div>
+              </article>
+
+              <div class="two-col">
+                <article class="card">
+                  <div class="card-header">
+                    <h2>Resep &amp; Kalkulasi Varian</h2>
+                    <select
+                      id="hppVariantSelect"
+                      class="hpp-select"
+                      aria-label="Pilih varian"
+                    ></select>
+                  </div>
+
+                  <div class="form-row hpp-batch-row">
+                    <div class="field">
+                      <label for="hppBatchQty">Hasil per Batch (pcs)</label>
+                      <input
+                        type="number"
+                        id="hppBatchQty"
+                        min="1"
+                        step="1"
+                        value="50"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="hppOverhead">Overhead / Batch (Rp)</label>
+                      <input
+                        type="number"
+                        id="hppOverhead"
+                        min="0"
+                        step="100"
+                        value="0"
+                        placeholder="Gas, listrik, tenaga"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>Bahan</th>
+                          <th class="num">Takaran / Batch</th>
+                          <th>Satuan</th>
+                          <th class="num">Biaya / Batch</th>
+                          <th class="num">Biaya / Pcs</th>
+                          <th class="actions-col">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody id="hppRecipeBody"></tbody>
+                    </table>
+                  </div>
+
+                  <div class="hpp-subbar">
+                    <button
+                      type="button"
+                      id="btnAddRecipeRow"
+                      class="btn btn-secondary btn-sm"
+                    >
+                      + Tambah Bahan ke Resep
+                    </button>
+                  </div>
+
+                  <div class="calc-strip">
+                    <div class="calc-strip-row">
+                      <span>Total Biaya Bahan / Batch</span>
+                      <span class="num" id="hppSumMaterials">Rp0</span>
+                    </div>
+                    <div class="calc-strip-row">
+                      <span>Overhead / Batch</span>
+                      <span class="num" id="hppSumOverhead">Rp0</span>
+                    </div>
+                    <div class="calc-strip-row">
+                      <span>Total Biaya Produksi / Batch</span>
+                      <strong class="num" id="hppSumTotal">Rp0</strong>
+                    </div>
+                    <div class="calc-strip-row total">
+                      <span>HPP per Pcs (Hasil Hitungan)</span>
+                      <strong class="num" id="hppSumPerPcs">Rp0</strong>
+                    </div>
+                    <div class="calc-strip-row">
+                      <span>HPP Aktif di Menu &amp; Komisi</span>
+                      <span class="num" id="hppCurrentActive">Rp0</span>
+                    </div>
+                  </div>
+
+                  <div class="card-footer hpp-actions">
+                    <button
+                      type="button"
+                      id="btnSaveRecipe"
+                      class="btn btn-secondary"
+                    >
+                      Simpan Resep
+                    </button>
+                    <button
+                      type="button"
+                      id="btnApplyVariantHpp"
+                      class="btn btn-primary"
+                    >
+                      Terapkan HPP Varian Ini
+                    </button>
+                  </div>
+                </article>
+
+                <div class="form-stack">
+                  <article class="card">
+                    <div class="card-header">
+                      <h2>Simulasi Margin per Kanal</h2>
+                      <label class="hpp-inline-field" for="hppTargetMargin">
+                        <span>Target (%)</span>
+                        <input
+                          type="number"
+                          id="hppTargetMargin"
+                          min="0"
+                          max="95"
+                          step="1"
+                          value="30"
+                        />
+                      </label>
+                    </div>
+                    <p class="card-desc">
+                      Dihitung dari harga jual &amp; komisi aktif di tab Menu
+                      &amp; Komisi. Rekomendasi harga dibulatkan ke atas
+                      kelipatan Rp500.
+                    </p>
+
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Kanal</th>
+                            <th class="num">Harga</th>
+                            <th class="num">Komisi</th>
+                            <th class="num">Bersih</th>
+                            <th class="num">Laba / Pcs</th>
+                            <th class="num">Margin</th>
+                            <th class="num">Min. Harga</th>
+                          </tr>
+                        </thead>
+                        <tbody id="hppChannelSimBody"></tbody>
+                      </table>
+                    </div>
+                  </article>
+
+                  <article class="card">
+                    <div class="card-header">
+                      <h2>Rekap HPP Semua Varian</h2>
+                      <button
+                        type="button"
+                        id="btnApplyAllHpp"
+                        class="btn btn-primary btn-sm"
+                      >
+                        Terapkan Semua HPP
+                      </button>
+                    </div>
+
+                    <div class="table-wrap">
+                      <table class="data-table">
+                        <thead>
+                          <tr>
+                            <th>Varian</th>
+                            <th class="num">Batch</th>
+                            <th class="num">HPP Hitung</th>
+                            <th class="num">HPP Aktif</th>
+                            <th class="num">Selisih</th>
+                            <th class="actions-col">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody id="hppAllSummaryBody"></tbody>
+                      </table>
+                    </div>
+                  </article>
+                </div>
+              </div>
             </div>
           </section>
 
